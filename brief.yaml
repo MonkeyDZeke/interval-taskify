@@ -603,6 +603,23 @@ current_implemented_api:
     endpoint: "GET /health"
     mounted_at: "root (outside /api/v1)"
     response: "{ \"status\": \"ok\", \"service\": \"interval-taskify\" }"
+    auth: "Always unauthenticated, even when TASKIFY_API_TOKEN is set."
+
+  static_web:
+    behavior: "Express serves clients/web-app via express.static (TASKIFY_WEB_ROOT, default resolved to repo clients/web-app). GET / serves index.html. Mounted after /api/v1 and /health so they are not shadowed."
+    auth: "Static files stay unauthenticated."
+
+  cors:
+    env: "TASKIFY_CORS_ORIGINS"
+    unset_or_empty: "Fully open cors() (legacy default)."
+    star: "`*` also allows all origins."
+    list: "Comma-separated origin list restricts Access-Control-Allow-Origin to those origins."
+
+  optional_api_auth:
+    env: "TASKIFY_API_TOKEN"
+    unset_or_empty: "No auth (legacy default)."
+    when_set: "Authorization: Bearer <token> required on /api/v1/*; constant-time compare; 401 otherwise."
+    unauthenticated: "GET /health and static web files."
 
   engine_metrics:
     description: "Object returned by engine.getMetrics and attached to API task objects."
@@ -626,6 +643,100 @@ current_implemented_api:
         - "Regex mode (new RegExp(input, 'i')) with invalid regex gracefully disabled"
       availability: "Only in the web app. Plasma and CLI have no equivalent search yet."
       note: "Search is applied on top of the current filter (active/due/etc)."
+
+# ==============================================================================
+# CONTAINERIZATION (Zion one-container deployment).
+# Live behaviors are also summarized under current_implemented_api.
+# ==============================================================================
+containerization:
+  description: |
+    Ship the Express service and the static web client in one Docker image so
+    both can run same-origin in a single container (planned Zion stack
+    interval-taskify). This is a hosting and hardening slice. It must not
+    change urgency physics, schema, or engine math.
+    Defaults must reproduce current behavior when new env vars are unset
+    (see implementation_order.description), with one documented exception:
+    the web client's fallback API_URL becomes relative `/api/v1` so a
+    same-origin container works without env.js. Split-origin or file://
+    use still requires env.js.
+  image:
+    dockerfile: "Repository root Dockerfile plus .dockerignore."
+    tag: "node:26.13.1-alpine3.24"
+    tag_policy: "Pin this exact tag. Do not use node:26-alpine or latest."
+    install: "npm ci --omit=dev in service/, using the existing package-lock.json."
+    contents: "Copy service/ and clients/web-app/ only."
+    exclude:
+      - ".git"
+      - "**/node_modules"
+      - "service/data"
+      - "*.db*"
+      - "clients/web-app/env.js"
+      - "clients/plasma-widget"
+      - "re"
+      - ".env"
+    user: "Non-root. The official image user `node` (uid 1000) is the default."
+    command: "node src/server.js (or npm start) from the service directory."
+    expose: 8023
+    healthcheck: "GET /health. Use wget or a tiny node fetch; do not assume curl on Alpine."
+    data: "TASKIFY_DB defaults in the image to /data/tasks.db. Create /data writable by the runtime user. Do not bake a database into the image."
+    stages: "Single-stage is fine (no compile step). Multi-stage is optional."
+  environment:
+    PORT:
+      default: 8023
+      notes: "Existing. app.listen(PORT) continues to bind all interfaces; the host bind is a compose concern, not this slice."
+    TASKIFY_DB:
+      default_in_repo: "service/data/tasks.db"
+      default_in_image: "/data/tasks.db"
+      notes: "Existing override. Tests keep using :memory:."
+    TASKIFY_WEB_ROOT:
+      default: "Repo path to clients/web-app, resolved relative to __dirname so local npm start works."
+      in_image: "Absolute path to the copied web app, e.g. /app/clients/web-app."
+    TASKIFY_CORS_ORIGINS:
+      default: "Unset or empty preserves today's fully open cors() (current behavior)."
+      star: "`*` (or a documented equivalent) also allows all origins, for local dev only."
+      list: "A comma-separated origin list restricts CORS to those origins."
+      zion: "The Zion stack must set a restrictive value. Do not leave this unset in production compose."
+    TASKIFY_API_TOKEN:
+      default: "Unset or empty: no auth (current behavior)."
+      when_set: "Protect /api/v1/* with Authorization: Bearer <token>, constant-time compare, 401 on missing or wrong token."
+      unauthenticated: "GET /health and static web files stay unauthenticated."
+      secrecy: "Never log the token. Never commit it. Document the variable name only, never a real value."
+    TASKIFY_URL:
+      default: "http://localhost:8023/api/v1"
+      notes: "Existing CLI variable. Unchanged default."
+  static_web:
+    behavior: "Express serves clients/web-app via express.static. GET / serves index.html. /api/v1 and GET /health must not be shadowed."
+    env_js: "Do not require a baked env.js in the image."
+    web_api_url: |
+      If window.ENV.API_URL is set, use it (keep the trailing-slash strip).
+      Otherwise default to `/api/v1` (same origin), not http://localhost:8023/api/v1.
+      Update clients/web-app/env.example.js and the web README: the relative default
+      is correct when the service serves the app; env.js is only for a different origin.
+    web_token: "If window.ENV.API_TOKEN is set (optional, still in gitignored env.js), the web client sends Authorization: Bearer <token> on API calls. Do not hardcode a token."
+  clients:
+    cli: "clients/cli/taskify.js honors TASKIFY_API_TOKEN when set (Authorization: Bearer). Keep TASKIFY_URL."
+    top3_sh: "clients/cli/top3.sh default URL port is 8023 (today it wrongly uses 8080). Send the bearer header when TASKIFY_API_TOKEN is set."
+    plasma: "Leave the Plasma widget alone (broken, parked)."
+    readme: |
+      Change Prerequisites from Node.js 20+ to Node.js 22.13+ (24 or 26 also fine).
+      Mention that the Docker image pins 26.13.1. Document TASKIFY_WEB_ROOT,
+      TASKIFY_CORS_ORIGINS, TASKIFY_API_TOKEN, and the web client's relative default.
+      Optional: add engines.node >=22.13.0 to service/package.json. Optional: remove
+      the leftover allowScripts entry for better-sqlite3@11.10.0 (not a dependency).
+      Do not add better-sqlite3 back.
+  tests:
+    keep: "cd service && npm test — all existing tests stay green (112 on 6055b2f)."
+    add:
+      - "Static index.html is served and GET /api/v1/tasks still works."
+      - "CORS: unset/empty stays open; a listed origin is allowed; a foreign origin is rejected when a list is set; * stays open."
+      - "Bearer token off: API open. Token on: 401 without or with the wrong header, 200 with the right header, GET /health still open, static / still open."
+    style: "node:test, TASKIFY_DB=:memory:, require the app without listening if possible. No new test framework. Prefer a dependency-free request helper."
+  out_of_scope:
+    - "notes, source_url, PRAGMA user_version 2, idempotency keys, outbound webhooks"
+    - "Plasma widget changes"
+    - "Zion compose, /srv/stacks, nginx, cloudflared, n8n, data migration, systemd units"
+    - "Committing env.js, databases, secrets, or an untracked file named re"
+    - "Pushing a production image or applying anything on Zion"
 
 # ==============================================================================
 # IMPLEMENTATION STATUS
@@ -726,6 +837,16 @@ implementation_status:
       - { feature: "SQLite persistence with versioned migrations", done: true }
       - { feature: "Service test suite (engine, db, API) via node:test", done: true }
 
+    containerization:
+      - { feature: "Dockerfile at repo root pinned to node:26.13.1-alpine3.24, non-root, volume-backed TASKIFY_DB, HEALTHCHECK on GET /health", done: true }
+      - { feature: "Express serves clients/web-app statically on the same origin as /api/v1", done: true }
+      - { feature: "Web client default API_URL is relative /api/v1 when env.js is absent", done: true }
+      - { feature: "Configurable CORS via TASKIFY_CORS_ORIGINS (unset preserves open cors(); * stays open; a list restricts)", done: true }
+      - { feature: "Optional TASKIFY_API_TOKEN bearer auth on /api/v1 only; unset means no auth; GET /health and static files stay open", done: true }
+      - { feature: "CLI honors TASKIFY_API_TOKEN; top3.sh default port is 8023", done: true }
+      - { feature: "Container, static, CORS, and token coverage in the node:test suite", done: true }
+      - { feature: "README documents Node >= 22.13 and the new container env vars", done: true }
+
   known_bugs: []
 
   fixed_bugs:
@@ -763,3 +884,4 @@ implementation_status:
       - "7. Viability windows (virtual hidden) → context switcher → bleedthrough → vacations."
       - "8. Proactive radar (by f(x, curve)) then domain sampling."
       - "Prerequisite for phases 2-4: add server validation rejecting non-positive interval_days."
+      - "9. Containerization (parallel to engine phases; no physics changes): Dockerfile, same-origin static web, relative API URL default, configurable CORS, optional bearer token, CLI token. Unset env vars must reproduce current open/unauthenticated behavior, except the web client's no-env.js fallback becomes /api/v1."
