@@ -16,9 +16,17 @@ const colors = {
 
 async function api(path, options = {}) {
   try {
+    const { headers: optionHeaders, ...rest } = options;
+    const headers = {
+      "Content-Type": "application/json",
+      ...(process.env.TASKIFY_API_TOKEN
+        ? { Authorization: `Bearer ${process.env.TASKIFY_API_TOKEN}` }
+        : {}),
+      ...(optionHeaders || {}),
+    };
     const res = await fetch(`${BASE_URL}${path}`, {
-      headers: { "Content-Type": "application/json" },
-      ...options
+      ...rest,
+      headers,
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));

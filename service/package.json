@@ -9,11 +9,11 @@
     "test": "node --test \"test/**/*.test.js\"",
     "test:coverage": "node --test --experimental-test-coverage \"test/**/*.test.js\""
   },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.0"
-  },
-  "allowScripts": {
-    "better-sqlite3@11.10.0": true
   }
 }

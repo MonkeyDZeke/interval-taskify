@@ -1,6 +1,7 @@
 "use strict";
 
-const API_URL = ((window.ENV && window.ENV.API_URL) || "http://localhost:8023/api/v1").replace(/\/+$/, "");
+const API_URL = ((window.ENV && window.ENV.API_URL) || "/api/v1").replace(/\/+$/, "");
+const API_TOKEN = (window.ENV && window.ENV.API_TOKEN) || "";
 
 const HALT_STATES = [
   { icon: "⏸", text: "Pause", value: "paused", tip: "Pause: stop tracking this task. When restarted, its clock begins again from zero." },
@@ -14,9 +15,11 @@ async function request(method, path, body) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3000);
   try {
+    const headers = { "Content-Type": "application/json" };
+    if (API_TOKEN) headers.Authorization = "Bearer " + API_TOKEN;
     const res = await fetch(API_URL + path, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
