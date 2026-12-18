@@ -1,0 +1,22 @@
+# Local pre-release container against disposable .dev-data/ SQLite.
+# Usage: docker compose -f compose.dev.yaml up --build -d
+services:
+  taskify:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: interval-taskify:dev
+    ports:
+      - "127.0.0.1:8025:8023"
+    volumes:
+      - ./.dev-data:/data
+    environment:
+      TASKIFY_DB: /data/tasks.db
+      TASKIFY_WEB_ROOT: /app/clients/web-app
+      TASKIFY_API_TOKEN: ${TASKIFY_API_TOKEN:-}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    user: "1000:1000"
