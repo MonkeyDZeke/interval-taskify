@@ -148,12 +148,48 @@ export TASKIFY_API_TOKEN=your-secret   # only if the service has the token set
 
 `GET /health` and static web files stay unauthenticated even when `TASKIFY_API_TOKEN` is set.
 
-## Development
+## Local Development & Testing
 
-- Run the service in watch mode: `cd service && npm run dev`
-- Use the web app against the running service at `http://localhost:8023/`
-- For the Plasma widget, use `./dev-reload.sh` after making UI changes
-- Tests: `cd service && npm test`
+Local work always uses a disposable scratch SQLite database under `.dev-data/` so it never touches production data or `service/data/tasks.db*`.
+
+### 1. Branch from `main`
+
+```bash
+git checkout main && git pull
+git checkout -b feat/your-change
+```
+
+### 2. Seed the scratch database
+
+```bash
+# Empty DB — schema is created on first start
+./scripts/dev-seed-db.sh --fresh
+
+# Or copy from a backup (never from a live production path by accident)
+./scripts/dev-seed-db.sh --from /path/to/backup.db
+```
+
+### 3. Fast iteration (watch mode)
+
+```bash
+cd service
+npm run dev:local   # http://127.0.0.1:8024  (UI + /api/v1, same origin)
+npm test            # unit tests
+```
+
+`dev:local` sets `PORT=8024`, `HOST=127.0.0.1`, `TASKIFY_DB=../.dev-data/tasks.db`, and `TASKIFY_WEB_ROOT=../clients/web-app`.
+
+For the Plasma widget, use `./dev-reload.sh` after making UI changes.
+
+### 4. Pre-release container check
+
+Builds the production `Dockerfile` with hardening suitable for a local smoke test (loopback bind, read-only root, scratch volume):
+
+```bash
+docker compose -f compose.dev.yaml up --build -d
+curl -fsS http://127.0.0.1:8025/health
+docker compose -f compose.dev.yaml down
+```
 
 The urgency math lives in `service/src/engine.js`. All clients fall back to the same logic when offline.
 

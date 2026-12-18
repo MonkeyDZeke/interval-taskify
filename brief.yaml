@@ -847,6 +847,14 @@ implementation_status:
       - { feature: "Container, static, CORS, and token coverage in the node:test suite", done: true }
       - { feature: "README documents Node >= 22.13 and the new container env vars", done: true }
 
+    local_dev_workflow:
+      - { feature: ".dev-data/ ignored in .gitignore; .dev-data/, compose.dev.yaml, and scripts/ excluded from the image via .dockerignore", done: true }
+      - { feature: "scripts/dev-seed-db.sh manages disposable .dev-data/tasks.db (--fresh / --from) without touching service/data/tasks.db*", done: true }
+      - { feature: "service npm run dev:local watches on 127.0.0.1:8024 against .dev-data/tasks.db and clients/web-app (same-origin UI + /api/v1)", done: true }
+      - { feature: "compose.dev.yaml builds production Dockerfile as interval-taskify:dev, binds 127.0.0.1:8025:8023, mounts .dev-data, mirrors read_only/tmpfs/no-new-privileges/user 1000:1000 hardening", done: true }
+      - { feature: "README Local Development & Testing covers branching, seeding, dev:local/tests, and pre-release compose smoke check", done: true }
+      - { feature: "Root AGENTS.md documents architecture, remotes, git/safety guardrails, scratch-DB local workflow, migration/engine rules; excluded from the image via .dockerignore", done: true }
+
   known_bugs: []
 
   fixed_bugs:

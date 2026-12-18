@@ -3,6 +3,7 @@
 .cursor
 **/node_modules
 service/data
+.dev-data/
 *.db
 *.db-journal
 *.db-wal
@@ -14,8 +15,11 @@ re
 .env
 *.md
 !README.md
+AGENTS.md
 dev-reload.sh
 install-plasma-widget.sh
 uninstall-plasma-widget.sh
+compose.dev.yaml
+scripts/
 LICENSE
 .gitignore
