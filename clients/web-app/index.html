@@ -15,7 +15,10 @@
   <main id="app">
     <header class="header">
       <div class="row">
-        <input id="search" type="text" placeholder="Search tasks..." autocomplete="off" aria-label="Search tasks">
+        <div class="search-wrap">
+          <input id="search" type="text" placeholder="Search tasks..." autocomplete="off" aria-label="Search tasks">
+          <button type="button" id="search-clear" class="search-clear" hidden aria-label="Clear search" title="Clear search">&times;</button>
+        </div>
         <label class="check" title="Treat the search text as a regular expression">
           <input id="search-regex" type="checkbox"> Regex
         </label>

@@ -641,6 +641,7 @@ current_implemented_api:
       modes:
         - "Plain substring match (case-insensitive) on title"
         - "Regex mode (new RegExp(input, 'i')) with invalid regex gracefully disabled"
+      clear_control: "In-field × button (#search-clear) shown only when the input has text; clears value, resets invalid state, refocuses the field."
       availability: "Only in the web app. Plasma and CLI have no equivalent search yet."
       note: "Search is applied on top of the current filter (active/due/etc)."
 
@@ -773,7 +774,7 @@ implementation_status:
 
     search_clients:
       - { feature: "Web search (title substring + regex toggle)", done: true }
-      - { feature: "Web search clear button", done: false }
+      - { feature: "Web search clear button", done: true }
       - { feature: "Plasma search field + clear button (parity)", done: false }
 
     todo_states:

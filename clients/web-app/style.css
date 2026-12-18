@@ -53,8 +53,35 @@ input[type=text], input[type=number], select, button {
 }
 
 #title, #search { height: 40px; padding: 0 12px; }
-#search { flex: 1; min-width: 0; }
+.search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+#search { width: 100%; padding-right: 36px; }
 #search.invalid { border-color: var(--neg); }
+.search-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 4px;
+}
+.search-clear:hover {
+  color: var(--text);
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.08);
+}
 #open-add-btn, #add-btn, #update-btn, #cancel-btn, #delete-btn { height: 40px; padding: 0 16px; }
 button.danger { color: var(--neg); border-color: var(--neg); }
 button.danger:hover, button.danger.armed { background: var(--neg); color: #fff; }

@@ -53,7 +53,7 @@ let searchRegex = false;
 
 const $ = (id) => document.getElementById(id);
 const el = {
-  search: $("search"), searchRegex: $("search-regex"), openAdd: $("open-add-btn"),
+  search: $("search"), searchClear: $("search-clear"), searchRegex: $("search-regex"), openAdd: $("open-add-btn"),
   overlay: $("overlay"), overlayBackdrop: $("overlay-backdrop"), overlayHeading: $("overlay-heading"),
   title: $("title"), add: $("add-btn"), update: $("update-btn"), cancel: $("cancel-btn"), del: $("delete-btn"),
   interval: $("interval"), intervalLabel: $("interval-label"), daysLabel: $("days-label"),
@@ -61,6 +61,10 @@ const el = {
   significance: $("significance"), effort: $("effort"), domain: $("domain"), once: $("once"),
   exportBtn: $("export-btn"), status: $("status"), summary: $("summary"), list: $("list"),
 };
+
+function syncSearchClear() {
+  el.searchClear.hidden = !el.search.value;
+}
 
 // ---------- Logic ----------
 
@@ -449,7 +453,19 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest(".state-pop") && !e.target.closest("button[title='Stop task…']")) closeStatePopover();
 });
 
-el.search.addEventListener("input", () => { searchText = el.search.value.trim(); render(); });
+el.search.addEventListener("input", () => {
+  searchText = el.search.value.trim();
+  syncSearchClear();
+  render();
+});
+el.searchClear.addEventListener("click", () => {
+  el.search.value = "";
+  searchText = "";
+  el.search.classList.remove("invalid");
+  syncSearchClear();
+  el.search.focus();
+  render();
+});
 el.searchRegex.addEventListener("change", () => { searchRegex = el.searchRegex.checked; render(); });
 
 document.querySelectorAll("[data-filter]").forEach((b) =>
